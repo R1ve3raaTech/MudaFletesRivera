@@ -4,6 +4,7 @@ import { BADGE_LOGO_URL } from '../../branding';
 import scrollToSection from '../../scrollToSection';
 import Reveal from '../Reveal';
 import WhatsAppIcon from '../WhatsAppIcon';
+import FirmaCamil from '../FirmaCamil/FirmaCamil';
 import styles from './Footer.module.css';
 
 export default function Footer() {
@@ -55,6 +56,7 @@ export default function Footer() {
                 <p>© 2026 MudaFletesRivera. Todos los derechos reservados.</p>
                 <Link to="/condiciones">Condiciones de Uso</Link>
             </div>
+            <FirmaCamil />
         </div>
     </footer>;
 }
