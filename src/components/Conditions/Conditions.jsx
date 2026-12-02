@@ -26,7 +26,7 @@ const Conditions = () => {
         <div className={styles.termsContainer} ref={containerRef}>
             <div className={styles.termsCard}>
                 <h1>Condiciones de Uso</h1>
-                <p className={styles.lastUpdated}>Última actualización: 15 de julio de 2026</p>
+                <p className={styles.lastUpdated}>Última actualización: 1 de diciembre de 2026</p>
 
                 <div className={styles.termsSection}>
                     <h2>1. Introducción</h2>
@@ -83,6 +83,21 @@ const Conditions = () => {
                         El precio final puede variar si las condiciones declaradas en la solicitud (artículos,
                         accesibilidad, distancia, escaleras, entre otros) difieren de las condiciones reales al
                         momento del servicio.
+                    </p>
+                    <p>
+                        <strong>Fotografías (opcional).</strong> El cotizador permite adjuntar hasta siete (7)
+                        fotografías de los artículos por trasladar y de las condiciones de acceso del origen y el
+                        destino. Su envío es <strong>voluntario</strong>: la solicitud puede completarse y enviarse
+                        sin adjuntar ninguna. Las fotografías se utilizan únicamente para estimar el volumen, el tipo
+                        de bienes y la dificultad del acceso, lo que permite entregar un precio más preciso y reducir
+                        ajustes el día del servicio.
+                    </p>
+                    <p>
+                        El cliente es el único responsable del contenido de las imágenes que adjunta. Le recomendamos
+                        fotografiar solamente los bienes por trasladar y las áreas de acceso, evitando incluir
+                        personas, documentos, pantallas u objetos de valor cuya imagen no desee compartir. Al
+                        adjuntarlas, el cliente declara estar facultado para hacerlo y autoriza su uso para los fines
+                        de cotización descritos en esta cláusula y en la cláusula 14.
                     </p>
                 </div>
 
@@ -221,6 +236,26 @@ const Conditions = () => {
                         <strong>Almacenamiento:</strong> la información se aloja en servidores de nuestro proveedor
                         tecnológico (Supabase), que pueden encontrarse fuera de Costa Rica, aplicando medidas de
                         seguridad para proteger los datos.
+                    </p>
+                    <p>
+                        <strong>Fotografías del cotizador:</strong> las imágenes que el cliente adjunta de forma
+                        voluntaria se guardan en un repositorio <strong>privado</strong>, sin acceso público ni
+                        direcciones consultables por terceros. Únicamente el personal de MudaFletesRivera a cargo de
+                        la cotización accede a ellas, mediante enlaces temporales. No se utilizan con fines
+                        publicitarios, no se publican en redes sociales ni en este sitio, y no se comparten con
+                        terceros ajenos a la prestación del servicio.
+                    </p>
+                    <p>
+                        <strong>Eliminación automática:</strong> las fotografías se borran de forma automática a los
+                        <strong> veinte (20) días naturales</strong> contados desde su recepción, sin que el cliente
+                        deba solicitarlo. El cliente puede además pedir su eliminación anticipada en cualquier
+                        momento por WhatsApp, y se atenderá a la brevedad.
+                    </p>
+                    <p>
+                        <strong>Importante:</strong> las fotografías adjuntadas también quedan incorporadas al archivo
+                        PDF que el cliente descarga y envía por WhatsApp para recibir su cotización. La custodia de
+                        ese archivo, una vez descargado, y de la conversación en la plataforma de mensajería,
+                        corresponde al cliente y a dicha plataforma, y queda fuera del control de MudaFletesRivera.
                     </p>
                 </div>
 
