@@ -14,6 +14,11 @@ import { verificarTurnstile, cors, json } from '../_shared/turnstile.ts';
 import { dentroDelLimite, registrarEnvio } from '../_shared/rateLimit.ts';
 
 const BUCKET = 'cotizaciones';
+const BUCKET_FOTOS = 'cotizaciones-fotos';
+// Las fotos se borran a los 20 días (ver api/seguimiento.js), así que un
+// enlace más largo que eso sería una promesa rota en el correo de la empresa.
+const EXPIRA_FOTOS_SEG = 60 * 60 * 24 * 20;
+const MAX_FOTOS = 7;
 const EXPIRA_SEG = 60 * 60 * 24 * 60;      // 60 días
 const MAX_PDF_BYTES = 5 * 1024 * 1024;     // 5 MB
 const MAX_JSON = 8000;                     // tope de tamaño para los bloques anidados
@@ -68,8 +73,15 @@ Deno.serve(async (req) => {
     if (typeof payload.pdfBase64 === 'string' && payload.pdfBase64.length > 0) {
         try {
             const bin = atob(payload.pdfBase64);
-            if (bin.length > MAX_PDF_BYTES) return json({ error: 'PDF demasiado grande' }, 413);
-            bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            // Si el PDF se pasa de tamaño se descarta SOLO el PDF y se sigue:
+            // antes se cortaba acá y la cotización no llegaba a guardarse, que
+            // es justo el dato que no se puede perder. El cliente igual lleva
+            // su PDF a WhatsApp, porque se generó en el navegador.
+            if (bin.length > MAX_PDF_BYTES) {
+                console.error('PDF demasiado grande, se guarda la cotización sin él:', bin.length);
+            } else {
+                bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+            }
         } catch {
             return json({ error: 'PDF inválido' }, 422);
         }
@@ -99,6 +111,32 @@ Deno.serve(async (req) => {
         return json({ error: 'Datos incompletos' }, 422);
     }
 
+    // ── Fotos ──
+    // Llegan solo las RUTAS: el navegador ya las subió con URL firmada cuando
+    // el cliente las eligió. createSignedUrls sirve de doble propósito: arma
+    // los enlaces y, de paso, descarta cualquier ruta que no exista de verdad.
+    const fotosPaths: string[] = [];
+    const fotosUrls: string[] = [];
+    const pedidas = Array.isArray(payload.fotos) ? payload.fotos : [];
+    const candidatas = pedidas
+        .filter((f): f is string => typeof f === 'string' && /^[\w.\-]+\.jpg$/.test(f))
+        .slice(0, MAX_FOTOS);
+
+    if (candidatas.length) {
+        const { data: firmas, error: firmaError } = await admin.storage
+            .from(BUCKET_FOTOS)
+            .createSignedUrls(candidatas, EXPIRA_FOTOS_SEG);
+        if (firmaError) {
+            console.error('Error firmando las fotos:', firmaError);
+        } else {
+            for (const f of firmas ?? []) {
+                if (!f.signedUrl || !f.path) continue;
+                fotosPaths.push(f.path);
+                fotosUrls.push(f.signedUrl);
+            }
+        }
+    }
+
     const { error } = await admin.from('cotizaciones').insert({
         nombre,
         origen,
@@ -109,11 +147,12 @@ Deno.serve(async (req) => {
         servicios: objLimitado(c.servicios),
         acceso: objLimitado(c.acceso),
         pdf_url: pdfPath,
+        fotos: fotosPaths.length ? fotosPaths : null,
     });
 
     if (error) {
         console.error('Error insertando cotización:', error);
         return json({ error: 'No se pudo guardar la cotización' }, 500);
     }
-    return json({ ok: true, signedUrl });
+    return json({ ok: true, signedUrl, fotosUrls });
 });

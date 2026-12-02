@@ -12,6 +12,7 @@ import { calcularEstimacion, fmtCRC } from './tarifas';
 import HoldButton from '../HoldButton/HoldButton';
 import FurnitureIcon from './FurnitureIcon';
 import SuccessConfirmation from './SuccessConfirmation';
+import FotosMudanza from './FotosMudanza';
 import { obtenerTokenTurnstile } from '../../lib/turnstile';
 
 // Convierte el blob del PDF a base64 (sin el prefijo data:) para mandarlo
@@ -70,6 +71,9 @@ const OpcionBtn = ({ value, selected, onClick, children }) => (
 
 export default function CotizadorForm() {
     const [paso, setPaso] = useState(1);
+    // Fotos opcionales de la mudanza. Se suben apenas el cliente las elige
+    // (ver FotosMudanza), así que acá solo viven las rutas ya guardadas.
+    const [fotos, setFotos] = useState([]);
     const [form, setForm] = useState({
         nombre: '',
         origen: '',
@@ -136,6 +140,7 @@ export default function CotizadorForm() {
         setEnviado(false);
         setErrorEnvio(false);
         setPdfListo(null);
+        setFotos([]);
         setRuta(null);
         setCoordsOrigen(null);
         setCoordsDestino(null);
@@ -444,6 +449,47 @@ export default function CotizadorForm() {
         doc.setFont('helvetica', 'normal');
         doc.text('Este documento es una solicitud de cotización. El precio final será confirmado por WhatsApp.', W / 2, fy + 18, { align: 'center' });
 
+        // ── FOTOS DEL CLIENTE ────────────────────────────────────
+        // Va envuelto en try/catch a propósito: si algo falla acá, generarPDF
+        // lanzaría y el catch de enviarWhatsapp cerraría la pestaña de
+        // WhatsApp. Las fotos son opcionales y no pueden tumbar el envío.
+        try {
+            const conFoto = fotos.filter(f => f.pdfDataUrl && f.ancho && f.alto);
+            if (conFoto.length) {
+                doc.addPage();
+                y = 20;
+                seccion(`Fotos enviadas por el cliente (${conFoto.length})`);
+
+                const COLS = 2;
+                const GAP = 6;
+                const celdaW = (ancho - GAP) / COLS;
+                const celdaH = 57;
+
+                conFoto.forEach((f, i) => {
+                    const col = i % COLS;
+                    if (col === 0 && i > 0) y += celdaH + GAP + 5;
+                    if (y + celdaH > H - 20) { doc.addPage(); y = 20; }
+
+                    // Se encaja dentro de la celda sin deformar la foto.
+                    const escala = Math.min(celdaW / f.ancho, celdaH / f.alto);
+                    const w = f.ancho * escala;
+                    const h = f.alto * escala;
+                    const x = ML + col * (celdaW + GAP) + (celdaW - w) / 2;
+
+                    doc.addImage(f.pdfDataUrl, 'JPEG', x, y, w, h);
+                    doc.setDrawColor(...LGRIS);
+                    doc.setLineWidth(0.3);
+                    doc.rect(x, y, w, h);
+                    doc.setTextColor(...GRIS);
+                    doc.setFontSize(7);
+                    doc.setFont('helvetica', 'normal');
+                    doc.text(`Foto ${i + 1}`, ML + col * (celdaW + GAP), y + celdaH + 4);
+                });
+            }
+        } catch (e) {
+            console.error('No se pudieron agregar las fotos al PDF:', e);
+        }
+
         return doc;
     };
 
@@ -550,6 +596,9 @@ export default function CotizadorForm() {
                             estimacion: estimacion ? `${estimacion.min}-${estimacion.max}` : null,
                         },
                     },
+                    // Solo las que alcanzaron a guardarse: son rutas cortas,
+                    // las fotos ya viajaron cuando el cliente las eligió.
+                    fotos: fotos.filter(f => f.path).map(f => f.path),
                 },
             });
 
@@ -582,6 +631,9 @@ export default function CotizadorForm() {
                     'Informacion adicional': form.infoAdicional.trim() || 'Ninguna',
                     'Precio estimado mostrado': estimacion ? `${fmtCRC(estimacion.min)} - ${fmtCRC(estimacion.max)}` : 'No calculado',
                     'PDF con la informacion completa': pdfLink || 'No se pudo generar el enlace (el PDF igual llega por WhatsApp)',
+                    ...(resp.fotosUrls?.length
+                        ? Object.fromEntries(resp.fotosUrls.map((u, i) => [`Foto ${i + 1}`, u]))
+                        : { Fotos: 'El cliente no adjunto fotos' }),
                 }),
             }).catch((e) => console.error('No se pudo enviar el aviso por correo:', e));
         } catch (e) {
@@ -878,6 +930,8 @@ export default function CotizadorForm() {
                                     className={styles.textarea}
                                 />
                             </div>
+
+                            <FotosMudanza fotos={fotos} setFotos={setFotos} />
 
                             {form.fecha && estimacion && (
                                 <div className={styles.estimacion}>
