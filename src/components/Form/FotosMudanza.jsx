@@ -9,6 +9,8 @@ import {
 import styles from './FotosMudanza.module.css';
 
 const BUCKET = 'cotizaciones-fotos';
+// Si la verificacion anti-spam no contesta en este tiempo, se deja de esperar.
+const ESPERA_MAX_MS = 20000;
 
 /**
  * Adjunto opcional de fotos de la mudanza.
@@ -26,6 +28,7 @@ export default function FotosMudanza({ fotos, setFotos }) {
     const [ocupado, setOcupado] = useState(false);
     const inputCamara = useRef(null);
     const inputGaleria = useRef(null);
+    const pedido = useRef(null);       // la peticion en curso, compartida
     const ranuras = useRef(null);      // URLs firmadas, pedidas una sola vez
     const ranurasUsadas = useRef(0);   // una ranura no se puede reutilizar
     const proximoId = useRef(1);       // id estable para la lista de React
@@ -34,14 +37,25 @@ export default function FotosMudanza({ fotos, setFotos }) {
 
     // Pide de una vez las 7 ranuras de subida. Una sola llamada por sesión:
     // el límite anti-spam es por ruta, no conviene llamar una vez por foto.
+    //
+    // Va con tope de tiempo porque Turnstile puede quedarse sin resolver nunca
+    // (sin error, simplemente callado) y entonces la foto se quedaba con el
+    // indicador girando para siempre. Preferimos rendirnos y dejarla en local:
+    // igual sale en el PDF, que es lo que la empresa recibe.
     const obtenerRanuras = useCallback(async () => {
-        if (ranuras.current) return ranuras.current;
-        const token = await obtenerTokenTurnstile();
-        const { data, error: fnError } = await supabase.functions.invoke('firmar-subida-fotos', {
-            body: { token },
-        });
-        if (fnError || !data?.ranuras?.length) throw fnError || new Error('Sin ranuras');
-        ranuras.current = data.ranuras;
+        if (!pedido.current) {
+            pedido.current = (async () => {
+                const token = await obtenerTokenTurnstile();
+                const { data, error: fnError } = await supabase.functions.invoke('firmar-subida-fotos', {
+                    body: { token },
+                });
+                if (fnError || !data?.ranuras?.length) throw fnError || new Error('Sin ranuras');
+                return data.ranuras;
+            })();
+        }
+        const limite = new Promise((_, rechazar) =>
+            setTimeout(() => rechazar(new Error('Tardo demasiado')), ESPERA_MAX_MS));
+        ranuras.current = await Promise.race([pedido.current, limite]);
         return ranuras.current;
     }, []);
 

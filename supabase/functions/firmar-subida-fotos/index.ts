@@ -49,8 +49,13 @@ Deno.serve(async (req) => {
     await registrarEnvio(admin, ip, 'firmar-subida-fotos');
 
     // Rutas nuevas siempre: createSignedUploadUrl falla si el objeto ya existe.
+    //
+    // El UUID va COMPLETO a propósito. 'enviar-cotizacion' firma los enlaces de
+    // lectura de las rutas que le mande el navegador, así que una ruta corta y
+    // adivinable dejaría que alguien pidiera las fotos de otro cliente. Con el
+    // UUID entero hay 122 bits y adivinar deja de ser posible.
     const hoy = new Date().toISOString().slice(0, 10);
-    const lote = crypto.randomUUID().slice(0, 8);
+    const lote = crypto.randomUUID();
 
     const ranuras: { path: string; token: string }[] = [];
     for (let i = 1; i <= MAX_FOTOS; i++) {
